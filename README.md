@@ -2,11 +2,12 @@
 
 # Instructions
 
-// TODO
 
 # Description
 
-// TODO
+This project consists on setting up a virtual machine using Debian or Rocky ISO.
+
+The dec
 
 debian vs rocky
 apparmos vs selinux
@@ -36,7 +37,6 @@ sudo policies (/etc/sudoers.d/sudo_config):
 script:
 
 ```bash
-$ cat monitoring.sh
 #!/bin/bash
 
 arch=$(uname -a)
@@ -48,12 +48,11 @@ ram_total=$(free --mega | awk '$1 == "Mem:" {print $2}')
 ram_usage=$(free --mega | awk '$1 == "Mem:" {print $3}')
 ram_prcnt=$(free --mega | awk '$1 == "Mem:" {printf("%.2f"), $3/$2*100}')
 
-disk_total=$(df -h --total | grep total | awk '{print $2}')
-disk_usage=$(df -h --total | grep total | awk '{print $3}')
-disk_prcnt=$(df -h --total | grep total | awk '{printf("%d"), $3/$2*100}')
+disk_total=$(df -m | grep "/dev/" | grep -v "/boot" | awk '{disk_t += $2} END {printf("%.1fGb"), disk_t/1024}')
+disk_usage=$(df -m | grep "/dev/" | grep -v "/boot" | awk '{disk_u += $3} END {print disk_u}')
+disk_prcnt=$(df -m | grep "/dev/" | grep -v "/boot" | awk '{disk_t += $2} {disk_u += $3} END {printf("%d"), disk_u/disk_t*100}')
 
-cpu_idle=$(vmstat 1 2 | tail -1 | awk '{print $15}')
-cpu_load=$(expr 100 - $cpu_idle)
+cpu_load=$(top -bn1 | grep "Cpu(s)" | grep -oP "\d+\.\d+ id" | awk '{printf "%.1f", 100 - $1}')
 
 last_boot=$(who -b | awk '$1 == "system" {print $3 " " $4}')
 
@@ -68,12 +67,12 @@ mac_addr=$(ip link | grep "link/ether" | awk '{print $2}')
 
 sudo_cmds=$(journalctl -q _COMM=sudo | grep COMMAND | wc -l)
 
-wall "
+echo "
 Architecture: $arch
 CPU physical: $cpu_phy
 vCPU: $cpu_vrt
 Memory Usage: $ram_usage/${ram_total}MB ($ram_prcnt%)
-Disk Usage: $disk_usage/${disk_total}b ($disk_prcnt%)
+Disk Usage: $disk_usage/${disk_total} ($disk_prcnt%)
 CPU load: $cpu_load%
 Last boot: $last_boot
 LVM use: $lvm_usage
@@ -81,10 +80,15 @@ Connections TCP: $tcp_conn ESTABLISHED
 User log: $user_log
 Network: IP $ip_addr ($mac_addr)
 Sudo: $sudo_cmds cmd
-"
+" | wall
 ```
 
 
 # Resources
 
-// TODO
+- [Debian installation](https://www.debian.org/releases/stable/amd64/)
+- [`man cron`](https://manpages.debian.org/trixie/cron/cron.8.en.html)
+- [`man ufw`](https://manpages.debian.org/trixie/ufw/ufw.8.en.html)
+- [`man pam_pwquality`](https://manpages.debian.org/trixie/libpam-pwquality/pam_pwquality.8.en.html)
+- [`man fail2ban`](https://manpages.debian.org/trixie/fail2ban/fail2ban.1.en.html)
+- [`man fail2ban-client`](https://manpages.debian.org/trixie/fail2ban/fail2ban-client.1.en.html)
