@@ -435,3 +435,9 @@ I chose `fail2ban` as the extra service because this project is security-oriente
 - [`man fail2ban-client`](https://manpages.debian.org/trixie/fail2ban/fail2ban-client.1.en.html)
 - [crontab guru](https://crontab.guru/)
 - [gemartin99's born2beroot guide](https://noreply.gitbook.io/born2beroot)
+
+## LLM Usage:
+
+LLMs were used for:
+- Understanding some of the commands
+- Proofing this README.md
