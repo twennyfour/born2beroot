@@ -2,12 +2,11 @@
 
 # Instructions
 
-After installing Debian, login as your non-root user and follow the steps bellow.
+After installing Debian, login as root and follow the steps below.
 
-#### Step 1: Installing `sudo`
+#### Step 1: Install `sudo`
 
 ```
-$ su -
 # apt install sudo
 # dpkg -l | grep sudo
 ```
@@ -15,7 +14,7 @@ $ su -
 Reboot after this step with:
 
 ```
-# sudo reboot
+# reboot
 ```
 
 #### Step 2: Create groups and add your user to them
@@ -38,7 +37,7 @@ $ getent group sudo user42
 $ sudo apt install openssh-server
 ```
 
-To verify if it's running:
+To verify that it's running:
 
 ```
 $ sudo service ssh status
@@ -51,7 +50,7 @@ $ sudo vi /etc/ssh/sshd_config
 ```
 
 Find `#Port 22` and change it to `Port 4242` (notice the removal of the hash). \
-Find `#PermitRootLogin prohibit-password` and change it to `PermitRootLogin no`.
+Set `PermitRootLogin` to `no`.
 
 Restart the SSH service with:
 
@@ -166,7 +165,14 @@ password	requisite			pam_pwquality.so retry=3 minlen=10 ucredit=-1 lcredit=-1 dc
 ...
 ```
 
-Script:
+#### Step 7: Write the `monitoring.sh` script
+
+The script is quite long, and for that purpose it is not worth mentioning everything it does. \
+However, it is worth mentioning a few points:
+- Both RAM and disk usage are transformed to MB before their calculations.
+- Total disk storage is transformed to GB by diving the previous calculated size by 1024.
+- `cpu_load` pipes `top` output to `grep` and finds the idle column. This is a floating point value, unlike `vmstat` (the alternative command), which is integer value.
+
 ```bash
 #!/bin/bash
 
@@ -214,11 +220,198 @@ Sudo: $sudo_cmds cmd
 "
 ```
 
+After writing the script, make it run every 10 minutes using `crontab`.
+
+```
+$ sudo crontab -u root -e
+...
+*/10 * * * * /home/username/monitoring.sh
+```
+
+#### Step 8: Install and setup bonus services (WordPress, MariaDB and PHP)
+
+Install `lighttpd`:
+
+```
+$ sudo apt install lighttpd
+```
+
+Allow connections through port 80 in UFW and port forward host port 8080 to guest port 80.
+
+```
+$ sudo ufw allow 80
+$ sudo ufw status
+Status: active
+
+To                         Action      From
+--                         ------      ----
+4242                       ALLOW       Anywhere
+80                         ALLOW       Anywhere
+4242 (v6)                  ALLOW       Anywhere (v6)
+80 (v6)                    ALLOW       Anywhere (v6)
+```
+
+Install MariaDB and run its `mariadb-secure-installation` script to cleanup the default databases:
+
+```
+$ sudo apt install mariadb-server
+$ sudo mariadb-secure-installation
+...
+Switch to unix_socket authentication [Y/n]: n
+...
+Change the root password? [Y/n]: n
+...
+Remove anonymous users? [Y/n]: y
+...
+Disallow root login remotely? [Y/n]: y
+...
+Remove test databases and access to it? [Y/n] y
+...
+Reload privilege tables now? [Y/n] y
+...
+```
+
+This script will remove unnecessary stuff that comes installed by default with MariaDB.
+
+Create a WordPress database and a user with full privileges to it:
+
+```
+$ sudo mariadb
+MariaDB [(none)]> CREATE DATABASE wordpress;
+MariaDB [(none)]> CREATE USER 'username'@'localhost' IDENTIFIED BY 'password';
+MariaDB [(none)]> GRANT ALL PRIVILEGES ON wordpress.* TO 'username'@'localhost';
+MariaDB [(none)]> FLUSH PRIVILEGES;
+MariaDB [(none)]> exit;
+```
+
+Install PHP:
+
+```
+$ sudo apt install php-cgi php-mysql
+```
+
+Install `wget` and `zip`:
+
+```
+$ sudo apt install wget zip
+```
+
+Get WordPress:
+
+```
+$ cd /var/www/
+$ sudo wget https://wordpress.org/latest.zip
+$ sudo unzip latest.zip
+```
+
+Now that we have WordPress, we need to move the `html` directory to `html_old` and move `wordpress` to `html` and change its permissions:
+
+```
+$ sudo mv html/ html_old/
+$ sudo mv wordpress/ html/
+$ sudo chmod -R 755 html/
+```
+
+Copy the default WordPress configuration file `wp-config-sample.php` to `wp-config.php`:
+
+```
+$ cd html
+$ sudo cp wp-config-sample.php wp-config.php
+```
+
+Edit the `define` lines with the database configuration:
+
+```
+...
+/** The name of the database for WordPress */
+define( 'DB_NAME', 'wordpress' );
+
+/** Database username */
+define( 'DB_USER', 'username' );
+
+/** Database password */
+define( 'DB_PASSWORD', 'password' );
+
+/** Database hostname */
+define( 'DB_HOST', 'localhost' );
+...
+```
+
+Enable some `lighttpd` mods and reload the service:
+
+```
+$ sudo lighty-enable-mod fastcgi
+$ sudo lighty-enable-mod fastcgi-php
+$ sudo service lighttpd force-reload
+```
+
+On your host machine, access `localhost:8080` and you should see WordPress initial configuration.
+
+#### Step 9: Install and setup `fail2ban`
+
+We will have `fail2ban` running on `sshd` port.
+
+Install it:
+
+```
+$ sudo apt install fail2ban
+```
+
+Copy the default `jail.conf` file to `jail.local`:
+
+```
+$ sudo cp /etc/fail2ban/jail.conf /etc/fail2ban/jail.local
+```
+
+Edit `jail.local` file with the following changes:
+
+```
+[DEFAULT]
+...
+maxretry = 3
+...
+banaction = ufw
+banaction_allports = ufw
+...
+[sshd]
+enabled	= true
+...
+```
+
+After that, restart the service:
+
+```
+$ sudo service fail2ban restart
+```
+
+To test it, try SSH'ing from your host machine and insert an incorrect password three times. The expected behavior is that your host machine's IP address gets banned, being unable to access any service running on your virtual machine for 10 minutes.
+
+```
+$ sudo fail2ban-client status sshd
+Status for the jail: sshd
+|- Filter
+|  |- Currently failed:	0
+|  |- Total failed:	3
+|  `- Journal matches:	_SYSTEMD_UNIT=ssh.service + _COMM=sshd
+`- Actions
+|- Currently banned:	1
+|- Total banned:	2
+`- Banned IP list:	10.0.2.2
+```
+
+To unban an IP address, run the following command:
+
+```
+$ sudo fail2ban-client set sshd unban ip <ip_addr>
+```
+
 # Description
 
-This project consists on setting up a virtual machine using Debian with a set of services and security features.
+This project consists of setting up a virtual machine using Debian with a set of services and security features.
 
 This repository contains a [signature.txt](./signature.txt) of the virtual disk image.
+
+I chose `fail2ban` as the extra service because this project is security-oriented, making it a natural choice. It is also extremely easy to get it up and running.
 
 ### Comparisons
 
@@ -228,13 +421,7 @@ This repository contains a [signature.txt](./signature.txt) of the virtual disk 
 | Operating System | Debian            | Rocky Linux | Debian is simple, stable and with extensive documentation; Rocky is more enterprise-oriented    |
 | Security Module  | AppArmor          | SELinux     | AppArmor is simpler to configure; SELinux is more powerful but also more complex                |
 | Firewall         | UFW               | firewalld   | UFW is user-friendly; firewalld provides more advanced rules for enterprises                    |
-| Virtualization   | VirtualBox        | UTM         | VirtualBox is widely used and well-documented; UTM is optimized for Apple Sillicon Macs         |
-
-
-
-
-
-
+| Virtualization   | VirtualBox        | UTM         | VirtualBox is widely used and well-documented; UTM is optimized for Apple Silicon Macs          |
 
 
 # Resources
@@ -247,3 +434,4 @@ This repository contains a [signature.txt](./signature.txt) of the virtual disk 
 - [`man fail2ban`](https://manpages.debian.org/trixie/fail2ban/fail2ban.1.en.html)
 - [`man fail2ban-client`](https://manpages.debian.org/trixie/fail2ban/fail2ban-client.1.en.html)
 - [crontab guru](https://crontab.guru/)
+- [gemartin99's born2beroot guide](https://noreply.gitbook.io/born2beroot)
