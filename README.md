@@ -17,7 +17,7 @@ Reboot after this step with:
 # reboot
 ```
 
-#### Step 2: Create groups and add your user to them
+#### Step 2: Manage groups and users
 
 ```
 $ sudo addgroup user42
@@ -31,7 +31,32 @@ To verify group membership:
 $ getent group sudo user42
 ```
 
-#### Step 3: Install and configure SSH
+
+#### Step 3: Setup UFW
+
+```
+$ sudo apt install ufw
+```
+
+Enable it:
+
+```
+$ sudo ufw enable
+```
+
+Allow ssh port:
+
+```
+$ sudo ufw allow 4242
+```
+
+Check its status:
+
+```
+$ sudo ufw status
+```
+
+#### Step 4: Setup SSH
 
 ```
 $ sudo apt install openssh-server
@@ -63,30 +88,6 @@ Port forward host port 4241 to guest port 4242, then connect to it via:
 
 ```
 $ ssh <username>@localhost -p 4241
-```
-
-#### Step 4: Install and add rules to UFW
-
-```
-$ sudo apt install ufw
-```
-
-Enable it:
-
-```
-$ sudo ufw enable
-```
-
-Allow ssh port:
-
-```
-$ sudo ufw allow 4242
-```
-
-Check its status:
-
-```
-$ sudo ufw status
 ```
 
 #### Step 5: Change `sudo` policies
@@ -228,7 +229,7 @@ $ sudo crontab -u root -e
 */10 * * * * /home/username/monitoring.sh
 ```
 
-#### Step 8: Install and setup bonus services (WordPress, MariaDB and PHP)
+#### Step 8: Setup bonus services (WordPress, MariaDB and PHP)
 
 Install `lighttpd`:
 
@@ -347,7 +348,7 @@ $ sudo service lighttpd force-reload
 
 On your host machine, access `localhost:8080` and you should see WordPress initial configuration.
 
-#### Step 9: Install and setup `fail2ban`
+#### Step 9: Setup `fail2ban`
 
 We will have `fail2ban` running on `sshd` port.
 
