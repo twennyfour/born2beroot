@@ -92,3 +92,4 @@ Sudo: $sudo_cmds cmd
 - [`man pam_pwquality`](https://manpages.debian.org/trixie/libpam-pwquality/pam_pwquality.8.en.html)
 - [`man fail2ban`](https://manpages.debian.org/trixie/fail2ban/fail2ban.1.en.html)
 - [`man fail2ban-client`](https://manpages.debian.org/trixie/fail2ban/fail2ban-client.1.en.html)
+- [crontab guru](https://crontab.guru/)
