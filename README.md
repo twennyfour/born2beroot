@@ -130,6 +130,13 @@ PASS_MIN_DAYS	2
 PASS_WARN_AGE	7
 ```
 
+Then edit user password expiry information:
+
+```
+$ sudo chage -m2 -M30 -W7 mleitao
+$ sudo chage -m2 -M30 -W7 root
+```
+
 For the second one, we will need to install `libpam-pwquality`.
 
 ```
