@@ -398,6 +398,17 @@ Status for the jail: sshd
 |- Currently banned:	1
 |- Total banned:	2
 `- Banned IP list:	10.0.2.2
+
+$ sudo ufw status
+Status: active
+
+To                         Action      From
+--                         ------      ----
+Anywhere                   REJECT      10.0.2.2           # by Fail2Ban after 3 attemps against sshd
+4242                       ALLOW       Anywhere
+80                         ALLOW       Anywhere
+4242 (v6)                  ALLOW       Anywhere (v6)
+80 (v6)                    ALLOW       Anywhere (v6)
 ```
 
 To unban an IP address, run the following command:
